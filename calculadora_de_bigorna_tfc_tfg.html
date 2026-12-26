@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Bigorna — TFC / TerraFirmaGreg</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forge: {
+              bg: '#0d0f14',
+              panel: '#151921',
+              card: '#1c212c',
+              border: '#2a3140',
+              ember: '#f97316',
+              amber: '#fbbf24',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilização sutil de scrollbar e transições */
+    body {
+      background-color: #0d0f14;
+      color: #e5e7eb;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d0f14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3140;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3d475c;
+    }
+    /* Remove setas padrão de inputs numéricos para visual mais limpo */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-orange-500/30 selection:text-orange-200">
+
+  <!-- Toast de Notificação (substitui alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cabeçalho -->
+  <header class="border-b border-forge-border bg-forge-panel/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Ícone de Bigorna em SVG -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500/20 to-amber-500/10 border border-orange-500/30 flex items-center justify-center text-orange-400 shadow-inner">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 10H6a4 4 0 0 1-4-4 1 1 0 0 1 1-1h4" />
+            <path d="M7 5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1 7 7 0 0 1-7 7H8a1 1 0 0 1-1-1z" />
+            <path d="M9 12v5" />
+            <path d="M15 12v5" />
+            <path d="M5 20a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3 1 1 0 0 1-1 1H6a1 1 0 0 1-1-1" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            Calculadora de Bigorna
+            <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">TFC / TFG</span>
+          </h1>
+          <p class="text-xs text-slate-400">Caminho mínimo exato (BFS) • Escala 0–145 • Salvo no navegador</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs text-slate-400">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-forge-card border border-forge-border">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="saved-count-badge">0 receitas salvas</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- COLUNA ESQUERDA: Calculadora + Resultado -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- Card do Formulário -->
+      <div class="bg-forge-panel border border-forge-border rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-orange-500"></span>
+            Configurar Forja
+          </h2>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-preset-3hit" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition cursor-pointer">
+              Preset: 3× Hit
+            </button>
+            <button type="button" id="btn-clear-rules" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-forge-border transition cursor-pointer">
+              Limpar Regras
+            </button>
+          </div>
+        </div>
+
+        <form id="anvil-form" class="space-y-4">
+          <!-- Nome + Alvo + Início -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-6">
+              <label for="item-name" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                O que vai virar (Nome do Item)
+              </label>
+              <input
+                type="text"
+                id="item-name"
+                placeholder="Ex: Wrought Iron Ingot, Tongs..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-forge-bg border border-forge-border text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+              />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label for="target-val" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Alvo (0–145) <span class="text-red-400">*</span>
+              </label>
+              <input
+                type="number"
+                id="target-val"
+                min="0"
+                max="145"
+                value="90"
+                required
+                class="w-full px-3.5 py-2.5 rounded-xl bg-forge-bg border border-forge-border text-sm font-mono font-bold text-red-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+              />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label for="start-val" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Início (padrão 0)
+              </label>
+              <input
+                type="number"
+                id="start-val"
+                min="0"
+                max="145"
+                value="0"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-forge-bg border border-forge-border text-sm font-mono font-bold text-emerald-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+              />
+            </div>
+          </div>
+
+          <!-- 3 Slots de Regras (estilo topo da bigorna) -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-300">Regras do Topo da Bigorna (Opcionais)</span>
+              <span class="text-[11px] text-slate-500">Deixe em "Nenhuma" se não houver regra</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- Regra 1 -->
+              <div class="bg-forge-card border border-forge-border rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Regra 1</span>
+                  <span class="text-[10px] text-slate-500 font-mono">Slot Esq.</span>
+                </div>
+                <select id="rule-1-action" class="rule-action-select w-full px-2.5 py-2 rounded-lg bg-forge-bg border border-forge-border text-xs text-white focus:outline-none focus:border-orange-500">
+                  <!-- Populado via JS -->
+                </select>
+                <select id="rule-1-order" class="rule-order-select w-full px-2.5 py-1.5 rounded-lg bg-forge-bg border border-forge-border text-[11px] text-slate-300 focus:outline-none focus:border-orange-500">
+                  <!-- Populado via JS -->
+                </select>
+              </div>
+
+              <!-- Regra 2 -->
+              <div class="bg-forge-card border border-forge-border rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Regra 2</span>
+                  <span class="text-[10px] text-slate-500 font-mono">Slot Meio</span>
+                </div>
+                <select id="rule-2-action" class="rule-action-select w-full px-2.5 py-2 rounded-lg bg-forge-bg border border-forge-border text-xs text-white focus:outline-none focus:border-orange-500">
+                </select>
+                <select id="rule-2-order" class="rule-order-select w-full px-2.5 py-1.5 rounded-lg bg-forge-bg border border-forge-border text-[11px] text-slate-300 focus:outline-none focus:border-orange-500">
+                </select>
+              </div>
+
+              <!-- Regra 3 -->
+              <div class="bg-forge-card border border-forge-border rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Regra 3</span>
+                  <span class="text-[10px] text-slate-500 font-mono">Slot Dir.</span>
+                </div>
+                <select id="rule-3-action" class="rule-action-select w-full px-2.5 py-2 rounded-lg bg-forge-bg border border-forge-border text-xs text-white focus:outline-none focus:border-orange-500">
+                </select>
+                <select id="rule-3-order" class="rule-order-select w-full px-2.5 py-1.5 rounded-lg bg-forge-bg border border-forge-border text-[11px] text-slate-300 focus:outline-none focus:border-orange-500">
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botões de Ação -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="submit"
+              id="btn-calculate"
+              class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-semibold text-sm shadow-lg shadow-orange-950/50 transition cursor-pointer flex items-center justify-center gap-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
+              Calcular Receita
+            </button>
+
+            <button
+              type="button"
+              id="btn-save"
+              class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-forge-card hover:bg-slate-700/80 text-emerald-400 border border-emerald-500/30 font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+              Calcular e Salvar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Card de Resultado -->
+      <div id="result-card" class="bg-forge-panel border border-forge-border rounded-2xl p-5 shadow-xl space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="result-title" class="text-base font-bold text-white">Resultado da Forja</h2>
+            <p id="result-subtitle" class="text-xs text-slate-400 mt-0.5">Preencha os dados acima e clique em Calcular</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="result-clicks-badge" class="hidden font-mono text-xs font-bold px-3 py-1 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+              0 cliques
+            </span>
+            <button type="button" id="btn-copy-result" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-forge-card hover:bg-slate-700 text-slate-200 border border-forge-border transition cursor-pointer">
+              Copiar Texto
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra Visual da Bigorna (0 a 145) -->
+        <div class="bg-forge-bg border border-forge-border rounded-xl p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
+            <span>0</span>
+            <span>20</span>
+            <span>40</span>
+            <span>60</span>
+            <span>80</span>
+            <span>100</span>
+            <span>120</span>
+            <span>145</span>
+          </div>
+          <div class="relative h-7 rounded-lg bg-slate-900 border border-slate-700 overflow-visible">
+            <!-- Grade de fundo -->
+            <div class="absolute inset-0 opacity-20" style="background-image: repeating-linear-gradient(to right, #94a3b8 0px, #94a3b8 1px, transparent 1px, transparent 10px);"></div>
+            <!-- Faixa entre início e alvo -->
+            <div id="bar-range" class="absolute top-0 bottom-0 bg-orange-500/20 border-x border-orange-500/40 transition-all duration-300" style="left: 0%; width: 0%;"></div>
+            <!-- Marcador Verde (Início) -->
+            <div id="marker-start" class="absolute -bottom-1.5 -translate-x-1/2 flex flex-col items-center transition-all duration-300" style="left: 0%;">
+              <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[9px] border-b-emerald-400 drop-shadow"></div>
+            </div>
+            <!-- Marcador Vermelho (Alvo) -->
+            <div id="marker-target" class="absolute -top-1.5 -translate-x-1/2 flex flex-col items-center transition-all duration-300" style="left: 62%;">
+              <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[9px] border-t-red-500 drop-shadow"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2.5">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span>
+              Início: <strong id="bar-start-label" class="font-mono text-emerald-300">0</strong>
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block"></span>
+              Alvo: <strong id="bar-target-label" class="font-mono text-red-400">90</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Lista Passo a Passo -->
+        <div id="steps-container" class="space-y-2">
+          <!-- Populado via JS -->
+        </div>
+
+        <!-- Ajuste Fino (+/- 1 a 3 pontos) -->
+        <details id="fine-tune-details" class="group bg-forge-card/60 border border-forge-border rounded-xl overflow-hidden">
+          <summary class="px-4 py-3 text-xs font-semibold text-slate-300 cursor-pointer flex items-center justify-between hover:bg-forge-card transition select-none">
+            <span class="flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              Ajuste fino (±1 a ±3 pontos caso a seta vermelha esteja 1–3 pixels para o lado)
+            </span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="px-4 pb-4 pt-1 border-t border-forge-border/60">
+            <p class="text-[11px] text-slate-400 mb-3">
+              Sequências saindo direto do seu alvo atual (<strong id="fine-tune-base" class="font-mono text-slate-200">90</strong>) mantendo todas as regras ativas verdes:
+            </p>
+            <div id="fine-tune-table" class="space-y-1.5">
+              <!-- Populado via JS -->
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- COLUNA DIREITA: Receitas Salvas (localStorage) -->
+    <aside class="lg:col-span-5 bg-forge-panel border border-forge-border rounded-2xl p-5 shadow-xl flex flex-col gap-4 lg:sticky lg:top-20">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-1.5 h-5 rounded-full bg-amber-400"></span>
+          Receitas Salvas
+        </h2>
+        <button type="button" id="btn-reset-defaults" class="text-[11px] text-slate-400 hover:text-orange-400 transition cursor-pointer" title="Restaurar as 5 receitas iniciais">
+          Restaurar padrões
+        </button>
+      </div>
+
+      <!-- Busca -->
+      <div class="relative">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input
+          type="text"
+          id="search-recipes"
+          placeholder="Buscar receita por nome ou alvo..."
+          class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-forge-bg border border-forge-border text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 transition"
+        />
+      </div>
+
+      <!-- Lista de Cartões -->
+      <div id="saved-recipes-list" class="space-y-3 max-h-[68vh] overflow-y-auto pr-1">
+        <!-- Populado via JS -->
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * CONFIGURAÇÕES E CONSTANTES DO TERRAFIRMACRAFT / TERRAFIRMAGREG
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'tfg_anvil_recipes_v1';
+    const MIN_POS = 0;
+    const MAX_POS = 145;
+
+    // Ações exatas da bigorna do TFC com valores e cores fiéis aos botões do jogo
+    const ACTIONS = [
+      { id: 'light_hit',  name: 'Light Hit',  short: 'Light Hit',  delta: -3,  color: '#5bc0eb', text: '#082f49', isHit: true  },
+      { id: 'medium_hit', name: 'Medium Hit', short: 'Med Hit',    delta: -6,  color: '#3b82f6', text: '#ffffff', isHit: true  },
+      { id: 'heavy_hit',  name: 'Heavy Hit',  short: 'Heavy Hit',  delta: -9,  color: '#1d4ed8', text: '#ffffff', isHit: true  },
+      { id: 'draw',       name: 'Draw',       short: 'Draw',       delta: -15, color: '#9333ea', text: '#ffffff', isHit: false },
+      { id: 'punch',      name: 'Punch',      short: 'Punch',      delta: 2,   color: '#22c55e', text: '#052e16', isHit: false },
+      { id: 'bend',       name: 'Bend',       short: 'Bend',       delta: 7,   color: '#eab308', text: '#422006', isHit: false },
+      { id: 'upset',      name: 'Upset',      short: 'Upset',      delta: 13,  color: '#f97316', text: '#ffffff', isHit: false },
+      { id: 'shrink',     name: 'Shrink',     short: 'Shrink',     delta: 16,  color: '#ef4444', text: '#ffffff', isHit: false },
+    ];
+
+    const ACTION_MAP = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
+
+    // Opções de ação nos selects de regras
+    const RULE_ACTION_OPTIONS = [
+      { value: 'none',       label: 'Nenhuma (opcional)' },
+      { value: 'hit',        label: 'Hit (Qualquer: -3/-6/-9)' },
+      { value: 'light_hit',  label: 'Light Hit (-3)' },
+      { value: 'medium_hit', label: 'Medium Hit (-6)' },
+      { value: 'heavy_hit',  label: 'Heavy Hit (-9)' },
+      { value: 'draw',       label: 'Draw (-15)' },
+      { value: 'punch',      label: 'Punch (+2)' },
+      { value: 'bend',       label: 'Bend (+7)' },
+      { value: 'upset',      label: 'Upset (+13)' },
+      { value: 'shrink',     label: 'Shrink (+16)' },
+    ];
+
+    // Opções de posição das regras nos últimos 3 cliques
+    const RULE_ORDER_OPTIONS = [
+      { value: 'last',        label: 'Último' },
+      { value: 'second_last', label: 'Penúltimo' },
+      { value: 'third_last',  label: 'Antepenúltimo' },
+      { value: 'any',         label: 'Qualquer dos 3 últimos' },
+      { value: 'last_two',    label: 'Últimos 2' },
+      { value: 'not_last',    label: 'Não último (2º ou 3º)' },
+    ];
+
+    // 5 Receitas pré-carregadas na primeira visita
+    const DEFAULT_RECIPES = [
+      {
+        id: 'default-89',
+        name: 'Peça / Ferramenta (Alvo 89)',
+        target: 89,
+        start: 0,
+        rules: [
+          { action: 'punch',  order: 'last' },
+          { action: 'shrink', order: 'second_last' },
+          { action: 'none',   order: 'third_last' },
+        ]
+      },
+      {
+        id: 'default-65',
+        name: 'Bronze Plate (Sheet)',
+        target: 65,
+        start: 0,
+        rules: [
+          { action: 'hit', order: 'last' },
+          { action: 'hit', order: 'second_last' },
+          { action: 'hit', order: 'third_last' },
+        ]
+      },
+      {
+        id: 'default-70',
+        name: 'Refined Iron Bloom',
+        target: 70,
+        start: 0,
+        rules: [
+          { action: 'hit', order: 'last' },
+          { action: 'hit', order: 'second_last' },
+          { action: 'hit', order: 'third_last' },
+        ]
+      },
+      {
+        id: 'default-90',
+        name: 'Wrought Iron Ingot',
+        target: 90,
+        start: 0,
+        rules: [
+          { action: 'hit', order: 'last' },
+          { action: 'hit', order: 'second_last' },
+          { action: 'hit', order: 'third_last' },
+        ]
+      },
+      {
+        id: 'default-43',
+        name: 'Tongs',
+        target: 43,
+        start: 0,
+        rules: [
+          { action: 'hit',  order: 'last' },
+          { action: 'draw', order: 'second_last' },
+          { action: 'bend', order: 'third_last' },
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * ALGORITMO EXATO (BFS) PARA MENOR NÚMERO DE CLIQUES NA BIGORNA
+     * ============================================================================
+     */
+
+    /**
+     * Verifica se uma ação concreta (ex: 'light_hit') satisfaz o tipo pedido pela regra (ex: 'hit').
+     */
+    function actionMatchesRule(actionId, ruleAction) {
+      if (ruleAction === 'hit') return ACTION_MAP[actionId].isHit;
+      return actionId === ruleAction;
+    }
+
+    /**
+     * Valida se uma lista com os últimos movimentos (em ordem cronológica, onde o último índice é o último clique)
+     * cumpre TODAS as regras ativas simultaneamente.
+     */
+    function suffixMatchesRules(suffix, activeRules) {
+      const len = suffix.length;
+      // Índices a partir do fim: 0 = último, 1 = penúltimo, 2 = antepenúltimo
+      const rev = [...suffix].reverse();
+
+      for (const rule of activeRules) {
+        if (rule.order === 'last') {
+          if (len < 1 || !actionMatchesRule(rev[0], rule.action)) return false;
+        } else if (rule.order === 'second_last') {
+          if (len < 2 || !actionMatchesRule(rev[1], rule.action)) return false;
+        } else if (rule.order === 'third_last') {
+          if (len < 3 || !actionMatchesRule(rev[2], rule.action)) return false;
+        } else if (rule.order === 'last_two') {
+          const ok = (len >= 1 && actionMatchesRule(rev[0], rule.action)) ||
+                     (len >= 2 && actionMatchesRule(rev[1], rule.action));
+          if (!ok) return false;
+        } else if (rule.order === 'not_last') {
+          const ok = (len >= 2 && actionMatchesRule(rev[1], rule.action)) ||
+                     (len >= 3 && actionMatchesRule(rev[2], rule.action));
+          if (!ok) return false;
+        } else if (rule.order === 'any') {
+          const ok = (len >= 1 && actionMatchesRule(rev[0], rule.action)) ||
+                     (len >= 2 && actionMatchesRule(rev[1], rule.action)) ||
+                     (len >= 3 && actionMatchesRule(rev[2], rule.action));
+          if (!ok) return false;
+        }
+      }
+      return true;
+    }
+
+    /**
+     * Executa BFS sem restrições de regra a partir de `start` respeitando [0, 145].
+     * Retorna { dist, parent, moveUsed } para reconstruir o caminho mínimo até qualquer posição p.
+     */
+    function runBaseBFS(start) {
+      const dist = new Array(MAX_POS + 1).fill(Infinity);
+      const parent = new Array(MAX_POS + 1).fill(-1);
+      const moveUsed = new Array(MAX_POS + 1).fill(null);
+
+      const queue = [start];
+      dist[start] = 0;
+
+      let head = 0;
+      while (head < queue.length) {
+        const curr = queue[head++];
+        const nextDist = dist[curr] + 1;
+
+        // Ordem de preferência: ações maiores primeiro tendem a gerar agrupamentos mais limpos
+        for (let i = ACTIONS.length - 1; i >= 0; i--) {
+          const act = ACTIONS[i];
+          const next = curr + act.delta;
+          if (next >= MIN_POS && next <= MAX_POS && dist[next] === Infinity) {
+            dist[next] = nextDist;
+            parent[next] = curr;
+            moveUsed[next] = act.id;
+            queue.push(next);
+          }
+        }
+      }
+      return { dist, parent, moveUsed };
+    }
+
+    /**
+     * Reconstrói o caminho do BFS de `start` até `pos`.
+     */
+    function reconstructPath(bfs, pos) {
+      const path = [];
+      let curr = pos;
+      while (bfs.parent[curr] !== -1) {
+        path.push(bfs.moveUsed[curr]);
+        curr = bfs.parent[curr];
+      }
+      return path.reverse();
+    }
+
+    /**
+     * Calcula a sequência ótima (menor número de cliques) de `start` até `target`
+     * respeitando 0 <= pos <= 145 em TODOS os passos e cumprindo todas as regras ativas.
+     */
+    function solveAnvil(start, target, rules) {
+      if (start < MIN_POS || start > MAX_POS || target < MIN_POS || target > MAX_POS) {
+        return null;
+      }
+
+      const activeRules = rules.filter(r => r.action !== 'none');
+      const bfs = runBaseBFS(start);
+
+      // Caso 1: Nenhuma regra ativa -> BFS direto é ótimo
+      if (activeRules.length === 0) {
+        if (bfs.dist[target] === Infinity) return null;
+        return reconstructPath(bfs, target);
+      }
+
+      // Caso 2: Com regras ativas, avaliamos todos os sufixos válidos de tamanho 1, 2 e 3
+      let bestPath = null;
+      let bestLen = Infinity;
+
+      // Função auxiliar para testar um sufixo (em ordem cronológica) terminando em `target`
+      function evaluateSuffix(suffix, requireExactStart) {
+        if (!suffixMatchesRules(suffix, activeRules)) return;
+
+        // Caminha de trás para frente a partir de `target` verificando limites [0, 145]
+        let pos = target;
+        for (let i = suffix.length - 1; i >= 0; i--) {
+          const prevPos = pos - ACTION_MAP[suffix[i]].delta;
+          if (prevPos < MIN_POS || prevPos > MAX_POS) return;
+          pos = prevPos;
+        }
+
+        if (requireExactStart) {
+          if (pos !== start) return;
+          if (suffix.length < bestLen) {
+            bestLen = suffix.length;
+            bestPath = [...suffix];
+          }
+        } else {
+          if (bfs.dist[pos] === Infinity) return;
+          const totalLen = bfs.dist[pos] + suffix.length;
+          if (totalLen < bestLen) {
+            bestLen = totalLen;
+            bestPath = [...reconstructPath(bfs, pos), ...suffix];
+          }
+        }
+      }
+
+      const ids = ACTIONS.map(a => a.id);
+
+      // Sufixos de tamanho 1 (apenas se o caminho inteiro tiver 1 clique)
+      for (const a1 of ids) {
+        evaluateSuffix([a1], true);
+      }
+
+      // Sufixos de tamanho 2 (apenas se o caminho inteiro tiver 2 cliques)
+      for (const a1 of ids) {
+        for (const a2 of ids) {
+          evaluateSuffix([a1, a2], true);
+        }
+      }
+
+      // Sufixos de tamanho 3 (cobre todos os caminhos com >= 3 cliques)
+      for (const a1 of ids) {
+        for (const a2 of ids) {
+          for (const a3 of ids) {
+            evaluateSuffix([a1, a2, a3], false);
+          }
+        }
+      }
+
+      return bestPath;
+    }
+
+    /**
+     * Agrupa cliques consecutivos iguais e calcula o valor acumulado após cada grupo.
+     */
+    function groupSteps(start, moves) {
+      if (!moves || moves.length === 0) return [];
+      const groups = [];
+      let currentPos = start;
+
+      for (const moveId of moves) {
+        const act = ACTION_MAP[moveId];
+        currentPos += act.delta;
+        const lastGroup = groups[groups.length - 1];
+        if (lastGroup && lastGroup.action.id === moveId) {
+          lastGroup.count += 1;
+          lastGroup.endPos = currentPos;
+        } else {
+          groups.push({
+            action: act,
+            count: 1,
+            endPos: currentPos
+          });
+        }
+      }
+      return groups;
+    }
+
+    /**
+     * Formata uma receita em texto simples para copiar ou exibir resumida nos cartões.
+     */
+    function formatStepsShort(groups) {
+      if (!groups.length) return 'Já está no alvo (0 cliques)';
+      return groups.map(g => `${g.count}× ${g.action.short} (${g.action.delta > 0 ? '+' : ''}${g.action.delta})`).join(' → ');
+    }
+
+    /**
+     * ============================================================================
+     * GERENCIAMENTO DE ESTADO E LOCALSTORAGE
+     * ============================================================================
+     */
+    let savedRecipes = [];
+    let currentCalculated = null;
+
+    function loadRecipes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          savedRecipes = structuredClone(DEFAULT_RECIPES);
+          persistRecipes();
+        } else {
+          const parsed = JSON.parse(raw);
+          savedRecipes = Array.isArray(parsed) ? parsed : structuredClone(DEFAULT_RECIPES);
+        }
+      } catch (err) {
+        console.error('Erro ao ler localStorage:', err);
+        savedRecipes = structuredClone(DEFAULT_RECIPES);
+      }
+    }
+
+    function persistRecipes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedRecipes));
+      } catch (err) {
+        console.error('Erro ao salvar no localStorage:', err);
+        showToast('Não foi possível salvar no navegador.', 'error');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * INTERFACE E DOM
+     * ============================================================================
+     */
+    const elForm = document.getElementById('anvil-form');
+    const elItemName = document.getElementById('item-name');
+    const elTargetVal = document.getElementById('target-val');
+    const elStartVal = document.getElementById('start-val');
+    const elSearch = document.getElementById('search-recipes');
+    const elSavedList = document.getElementById('saved-recipes-list');
+    const elSavedCount = document.getElementById('saved-count-badge');
+
+    const ruleSelects = [
+      { action: document.getElementById('rule-1-action'), order: document.getElementById('rule-1-order'), defaultOrder: 'last' },
+      { action: document.getElementById('rule-2-action'), order: document.getElementById('rule-2-order'), defaultOrder: 'second_last' },
+      { action: document.getElementById('rule-3-action'), order: document.getElementById('rule-3-order'), defaultOrder: 'third_last' },
+    ];
+
+    function initSelects() {
+      ruleSelects.forEach(slot => {
+        slot.action.innerHTML = RULE_ACTION_OPTIONS.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+        slot.order.innerHTML = RULE_ORDER_OPTIONS.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+        slot.action.value = 'none';
+        slot.order.value = slot.defaultOrder;
+      });
+    }
+
+    function getFormState() {
+      const name = elItemName.value.trim();
+      const target = Math.max(MIN_POS, Math.min(MAX_POS, parseInt(elTargetVal.value, 10) || 0));
+      const start = Math.max(MIN_POS, Math.min(MAX_POS, parseInt(elStartVal.value, 10) || 0));
+      const rules = ruleSelects.map(slot => ({
+        action: slot.action.value,
+        order: slot.order.value
+      }));
+      return { name, target, start, rules };
+    }
+
+    function setFormState(recipe) {
+      elItemName.value = recipe.name || '';
+      elTargetVal.value = recipe.target ?? 0;
+      elStartVal.value = recipe.start ?? 0;
+      ruleSelects.forEach((slot, idx) => {
+        const r = recipe.rules?.[idx];
+        slot.action.value = r ? r.action : 'none';
+        slot.order.value = r ? r.order : slot.defaultOrder;
+      });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-950/95 border-red-500/40 text-red-200'
+        : 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200';
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-lg transition-all duration-300 ${colors}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Receita copiada para a área de transferência!');
+      } catch (err) {
+        showToast('Erro ao copiar texto.', 'error');
+      }
+      textarea.remove();
+    }
+
+    function updateAnvilBar(start, target) {
+      const startPct = (start / MAX_POS) * 100;
+      const targetPct = (target / MAX_POS) * 100;
+      const minPct = Math.min(startPct, targetPct);
+      const widthPct = Math.abs(targetPct - startPct);
+
+      document.getElementById('marker-start').style.left = `${startPct}%`;
+      document.getElementById('marker-target').style.left = `${targetPct}%`;
+      document.getElementById('bar-range').style.left = `${minPct}%`;
+      document.getElementById('bar-range').style.width = `${widthPct}%`;
+      document.getElementById('bar-start-label').textContent = start;
+      document.getElementById('bar-target-label').textContent = target;
+    }
+
+    function renderResult(state) {
+      const moves = solveAnvil(state.start, state.target, state.rules);
+      const titleEl = document.getElementById('result-title');
+      const subEl = document.getElementById('result-subtitle');
+      const clicksBadge = document.getElementById('result-clicks-badge');
+      const copyBtn = document.getElementById('btn-copy-result');
+      const stepsContainer = document.getElementById('steps-container');
+      const fineTuneTable = document.getElementById('fine-tune-table');
+      const fineTuneBase = document.getElementById('fine-tune-base');
+
+      updateAnvilBar(state.start, state.target);
+      titleEl.textContent = state.name ? state.name : `Receita para Alvo ${state.target}`;
+      fineTuneBase.textContent = state.target;
+
+      if (!moves) {
+        subEl.textContent = 'Nenhuma sequência válida encontrada dentro dos limites 0–145 para essas regras.';
+        clicksBadge.classList.add('hidden');
+        copyBtn.classList.add('hidden');
+        stepsContainer.innerHTML = `
+          <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+            Não foi possível atingir <strong>${state.target}</strong> saindo de <strong>${state.start}</strong> com essa combinação de regras sem estourar os limites da barra (0–145). Verifique se há regras conflitantes na mesma posição.
+          </div>
+        `;
+        fineTuneTable.innerHTML = '';
+        currentCalculated = null;
+        return;
+      }
+
+      const groups = groupSteps(state.start, moves);
+      currentCalculated = { state, moves, groups };
+
+      clicksBadge.textContent = `${moves.length} ${moves.length === 1 ? 'clique' : 'cliques'}`;
+      clicksBadge.classList.remove('hidden');
+      copyBtn.classList.remove('hidden');
+
+      const activeRulesText = state.rules
+        .filter(r => r.action !== 'none')
+        .map(r => {
+          const actLabel = RULE_ACTION_OPTIONS.find(o => o.value === r.action)?.label.split(' ')[0] || r.action;
+          const ordLabel = RULE_ORDER_OPTIONS.find(o => o.value === r.order)?.label || r.order;
+          return `${actLabel} (${ordLabel})`;
+        });
+
+      subEl.textContent = activeRulesText.length
+        ? `Regras: ${activeRulesText.join(' • ')}`
+        : 'Sem regras obrigatórias no topo';
+
+      if (groups.length === 0) {
+        stepsContainer.innerHTML = `
+          <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm font-medium">
+            O ponteiro já está exatamente no alvo (${state.target})!
+          </div>
+        `;
+      } else {
+        stepsContainer.innerHTML = groups.map((g, index) => {
+          const sign = g.action.delta > 0 ? '+' : '';
+          const isFinal = index === groups.length - 1;
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-forge-card border ${isFinal ? 'border-emerald-500/40' : 'border-forge-border'}">
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-lg bg-forge-bg border border-forge-border text-xs font-mono font-bold text-slate-400 flex items-center justify-center shrink-0">
+                  ${index + 1}
+                </span>
+                <span
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm font-mono"
+                  style="background-color: ${g.action.color}; color: ${g.action.text};"
+                >
+                  ${g.count}× ${g.action.name} (${sign}${g.action.delta})
+                </span>
+              </div>
+              <div class="text-xs font-mono text-slate-400 flex items-center gap-1.5 shrink-0">
+                <span>${isFinal ? 'crava em' : 'vai para'}</span>
+                <strong class="text-sm ${isFinal ? 'text-emerald-400' : 'text-white'}">${g.endPos}</strong>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Renderiza tabela de Ajuste Fino (+/- 1 a 3 a partir do target atual)
+      const deltas = [1, 2, 3, -1, -2, -3];
+      fineTuneTable.innerHTML = deltas.map(d => {
+        const adjTarget = state.target + d;
+        if (adjTarget < MIN_POS || adjTarget > MAX_POS) return '';
+        const adjMoves = solveAnvil(state.target, adjTarget, state.rules);
+        const adjGroups = adjMoves ? groupSteps(state.target, adjMoves) : null;
+        const label = d > 0 ? `+${d}` : `${d}`;
+        const badgeColor = d > 0 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-sky-400 bg-sky-500/10 border-sky-500/30';
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-forge-bg border border-forge-border/70 text-xs">
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-mono font-bold px-1.5 py-0.5 rounded border ${badgeColor}">${label}</span>
+              <span class="text-slate-400 font-mono">(→ ${adjTarget})</span>
+            </div>
+            <div class="font-mono text-[11px] text-slate-200 text-right">
+              ${adjGroups ? formatStepsShort(adjGroups) : '<span class="text-red-400">Indisponível</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSavedRecipes() {
+      const query = elSearch.value.trim().toLowerCase();
+      elSavedCount.textContent = `${savedRecipes.length} ${savedRecipes.length === 1 ? 'receita salva' : 'receitas salvas'}`;
+
+      const filtered = savedRecipes.filter(r =>
+        r.name.toLowerCase().includes(query) ||
+        String(r.target).includes(query)
+      );
+
+      if (filtered.length === 0) {
+        elSavedList.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl bg-forge-bg border border-dashed border-forge-border text-slate-500 text-xs">
+            Nenhuma receita encontrada.
+          </div>
+        `;
+        return;
+      }
+
+      elSavedList.innerHTML = filtered.map(recipe => {
+        const moves = solveAnvil(recipe.start ?? 0, recipe.target, recipe.rules || []);
+        const groups = moves ? groupSteps(recipe.start ?? 0, moves) : [];
+        const summary = moves ? formatStepsShort(groups) : 'Sem solução';
+
+        const rulesBadges = (recipe.rules || [])
+          .filter(r => r.action !== 'none')
+          .map(r => {
+            const act = r.action === 'hit'
+              ? { short: 'Hit', color: '#3b82f6', text: '#ffffff' }
+              : ACTION_MAP[r.action];
+            const ordShort = {
+              last: 'Últ.',
+              second_last: 'Penúlt.',
+              third_last: 'Antep.',
+              any: '3 últ.',
+              last_two: '2 últ.',
+              not_last: 'Ñ últ.'
+            }[r.order] || r.order;
+            return `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded" style="background-color:${act.color}22; color:${act.color}; border: 1px solid ${act.color}55;">${act.short} · ${ordShort}</span>`;
+          }).join('');
+
+        return `
+          <div
+            data-recipe-id="${recipe.id}"
+            class="recipe-card group bg-forge-card hover:bg-slate-800/90 border border-forge-border hover:border-orange-500/40 rounded-xl p-3.5 transition cursor-pointer space-y-2"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-white truncate group-hover:text-orange-300 transition">${escapeHtml(recipe.name)}</h3>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30">
+                    Alvo: ${recipe.target}
+                  </span>
+                  ${rulesBadges}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-copy-id="${recipe.id}"
+                  class="btn-card-copy p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer"
+                  title="Copiar receita"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+                <button
+                  type="button"
+                  data-delete-id="${recipe.id}"
+                  class="btn-card-delete p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer"
+                  title="Excluir receita"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="text-[11px] font-mono text-slate-300 bg-forge-bg/80 border border-forge-border/60 rounded-lg px-2.5 py-1.5 leading-relaxed">
+              ${escapeHtml(summary)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * ============================================================================
+     * EVENTOS
+     * ============================================================================
+     */
+    elForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const state = getFormState();
+      renderResult(state);
+    });
+
+    document.getElementById('btn-save').addEventListener('click', () => {
+      const state = getFormState();
+      renderResult(state);
+
+      if (!currentCalculated) {
+        showToast('Corrija a receita antes de salvar.', 'error');
+        return;
+      }
+
+      const recipeName = state.name || `Receita Alvo ${state.target}`;
+      const existingIdx = savedRecipes.findIndex(r => r.name.toLowerCase() === recipeName.toLowerCase());
+
+      if (existingIdx >= 0) {
+        savedRecipes[existingIdx] = {
+          ...savedRecipes[existingIdx],
+          name: recipeName,
+          target: state.target,
+          start: state.start,
+          rules: state.rules
+        };
+        showToast(`Receita "${recipeName}" atualizada!`);
+      } else {
+        savedRecipes.unshift({
+          id: 'rec-' + Date.now(),
+          name: recipeName,
+          target: state.target,
+          start: state.start,
+          rules: state.rules
+        });
+        showToast(`Receita "${recipeName}" salva!`);
+      }
+
+      persistRecipes();
+      renderSavedRecipes();
+    });
+
+    document.getElementById('btn-preset-3hit').addEventListener('click', () => {
+      ruleSelects[0].action.value = 'hit';
+      ruleSelects[0].order.value = 'last';
+      ruleSelects[1].action.value = 'hit';
+      ruleSelects[1].order.value = 'second_last';
+      ruleSelects[2].action.value = 'hit';
+      ruleSelects[2].order.value = 'third_last';
+      renderResult(getFormState());
+    });
+
+    document.getElementById('btn-clear-rules').addEventListener('click', () => {
+      ruleSelects.forEach(slot => {
+        slot.action.value = 'none';
+        slot.order.value = slot.defaultOrder;
+      });
+      renderResult(getFormState());
+    });
+
+    document.getElementById('btn-copy-result').addEventListener('click', () => {
+      if (!currentCalculated) return;
+      const { state, moves, groups } = currentCalculated;
+      const header = `${state.name || 'Receita Bigorna'} (Alvo: ${state.target}, ${moves.length} cliques)`;
+      const body = groups.map((g, i) => `${i + 1}. ${g.count}× ${g.action.name} (${g.action.delta > 0 ? '+' : ''}${g.action.delta}) → ${g.endPos}`).join('\n');
+      copyTextToClipboard(`${header}\n${body}`);
+    });
+
+    document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+      savedRecipes = structuredClone(DEFAULT_RECIPES);
+      persistRecipes();
+      renderSavedRecipes();
+      showToast('Receitas padrão restauradas!');
+    });
+
+    elSearch.addEventListener('input', renderSavedRecipes);
+
+    // Delegação de eventos nos cartões de receitas salvas
+    elSavedList.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('.btn-card-copy');
+      if (copyBtn) {
+        e.stopPropagation();
+        const rec = savedRecipes.find(r => r.id === copyBtn.dataset.copyId);
+        if (!rec) return;
+        const moves = solveAnvil(rec.start ?? 0, rec.target, rec.rules || []);
+        const groups = moves ? groupSteps(rec.start ?? 0, moves) : [];
+        copyTextToClipboard(`${rec.name} (Alvo ${rec.target}): ${formatStepsShort(groups)}`);
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-card-delete');
+      if (delBtn) {
+        e.stopPropagation();
+        const id = delBtn.dataset.deleteId;
+        savedRecipes = savedRecipes.filter(r => r.id !== id);
+        persistRecipes();
+        renderSavedRecipes();
+        showToast('Receita removida.');
+        return;
+      }
+
+      const card = e.target.closest('.recipe-card');
+      if (card) {
+        const rec = savedRecipes.find(r => r.id === card.dataset.recipeId);
+        if (rec) {
+          setFormState(rec);
+          renderResult(getFormState());
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    });
+
+    // Inicialização
+    initSelects();
+    loadRecipes();
+    renderSavedRecipes();
+    if (savedRecipes.length > 0) {
+      setFormState(savedRecipes[0]);
+      renderResult(getFormState());
+    }
+  </script>
+</body>
+</html>
